@@ -79,3 +79,15 @@ from missing evidence.
 
 See spec/control-coverage-v0.1.md for the evidence contract
 and limitations.
+
+## Unified Control Assurance (v0.1.3)
+
+ASEF combines authenticated control requirements, active
+Git hook inspection, control integrity, signed execution
+results and policy-bound enforcement attestations.
+
+Validated with 210 distinct regression tests, including
+real disposable Git repositories.
+
+See [Control Assurance](spec/control-assurance-v0.1.md)
+for qualification rules and limitations.
