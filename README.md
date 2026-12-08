@@ -1,5 +1,69 @@
 # VATA — Agent Security Evidence Framework (ASEF)
 
-An independent, open, vendor-neutral framework for verifiable autonomous agent security evidence.
+An independent research framework for evaluating
+what autonomous agent security evidence can establish.
 
-Status: Research and specification development.
+## Status
+
+Experimental research preview.
+
+## Core capabilities
+
+- Content integrity qualification
+- Cryptographic signer verification
+- Authority qualification
+- Execution attempt qualification
+- Enforcement observation qualification
+- Outcome observation qualification
+- Checkpoint-bounded chain completeness
+- Native MCP AuthScan and MCP SIU verification adapters
+
+## Design principle
+
+Evidence must support the specific claim being evaluated.
+
+A signature does not establish factual accuracy.
+An execution receipt does not establish an external outcome.
+A timestamp commitment does not establish historical time.
+Chain continuity does not establish complete event capture.
+
+## Installation and testing
+
+Requires Python 3.13, Git and access to the pinned
+MCP SIU source repository.
+
+Run:
+
+    bash reproduce.sh
+
+The script creates an isolated environment, installs
+pinned dependencies, retrieves the required SIU source
+and provisions existing synthetic compatibility fixtures.
+
+## Related projects
+
+- https://github.com/LHMisme420/mcp-authscan
+- https://github.com/LHMisme420/mcp-siu
+
+## Specification
+
+See spec/ for qualification rules and schemas/ for
+structured claim and evidence contracts.
+
+## Limitations
+
+ASEF is an experimental research implementation,
+not a certification standard or production security guarantee.
+
+Independent validation and operational evidence testing
+remain outstanding.
+
+The native gateway does not automatically translate
+imported artifacts into all seven core claim types.
+
+Synthetic test results must not be interpreted as
+evidence of real-world security enforcement.
+
+## License
+
+MIT. External dependencies retain their respective licenses.
