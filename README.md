@@ -110,7 +110,7 @@ validity. Trust must be supplied independently.
 
 Validated with 219 distinct regression tests.
 
-## Authenticated Signer Lifecycle (v0.1.4)
+## Authenticated Signer Lifecycle (v0.1.5)
 
 ASEF distinguishes missing evidence, unknown signers,
 invalid signatures and unauthorized observer scopes.
@@ -134,3 +134,9 @@ enrollment, revocation, expiration, rotation and explicit
 signer diagnostics.
 
 249 distinct regression tests passed.
+
+## Release manifests
+
+Each RELEASE-vX.Y.Z.sha256 verifies against its own tagged commit, not HEAD:
+
+    git archive vX.Y.Z | tar -x -C "$(mktemp -d)" && sha256sum -c RELEASE-vX.Y.Z.sha256
