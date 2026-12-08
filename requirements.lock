@@ -7,7 +7,6 @@ idna==3.21
 jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
 mcp-authscan==1.1.56
-mcp-siu==0.22.2
 opentimestamps==0.5.0
 pillow==13.0.0
 pycparser==3.12

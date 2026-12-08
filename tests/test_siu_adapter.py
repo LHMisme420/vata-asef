@@ -15,7 +15,7 @@ from opentimestamps.core.serialize import BytesSerializationContext
 
 spec = importlib.util.spec_from_file_location(
     "siu_native_fixture",
-    Path.home() / "mcp-siu/tests/test_verify.py"
+    Path(__import__("os").environ["ASEF_SIU_SOURCE"]) / "tests/test_verify.py"
 )
 
 fixture = importlib.util.module_from_spec(spec)
