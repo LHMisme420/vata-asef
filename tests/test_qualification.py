@@ -106,12 +106,13 @@ class QualificationTests(unittest.TestCase):
 
         self.claim.pop("expected_key_id")
         self.claim["claim_type"] = "AUTHORITY_GRANTED"
+        self.claim["evaluation_time"] = "2026-12-08T12:00:00Z"
         self.claim["evidence_refs"] = [self.ref]
         actual = qualify(
             self.claim, self.records, self.artifacts,
             {self.ref: att}, {kid: public}
         )
-        self.assertEqual(actual["verdict"], "UNSUPPORTED_CLAIM_TYPE")
+        self.assertEqual(actual["verdict"], "NOT_ESTABLISHED")
 
     def test_expected_signer_binding(self):
         from provenance import signed_bytes, key_id
@@ -199,7 +200,6 @@ class QualificationTests(unittest.TestCase):
 
     def test_no_unsupported_security_inference(self):
         for claim_type in (
-            "AUTHORITY_GRANTED",
             "EXECUTION_ATTEMPTED",
             "ENFORCEMENT_OBSERVED",
             "OUTCOME_OBSERVED",

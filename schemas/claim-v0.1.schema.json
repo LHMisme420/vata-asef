@@ -68,6 +68,10 @@
     "expected_key_id": {
       "type": "string",
       "pattern": "^[a-f0-9]{64}$"
+    },
+    "evaluation_time": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
     }
   },
   "allOf": [
@@ -88,6 +92,27 @@
         "not": {
           "required": [
             "expected_key_id"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "claim_type": {
+            "const": "AUTHORITY_GRANTED"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "evaluation_time"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "evaluation_time"
           ]
         }
       }

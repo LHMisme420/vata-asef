@@ -1,3 +1,4 @@
+from authority import qualify_authority
 from provenance import verify_provenance
 import hashlib
 import json
@@ -31,7 +32,8 @@ def evidence_id(record):
     return digest(data)
 
 def qualify(claim, records, artifacts,
-            attestations=None, trust_store=None):
+            attestations=None, trust_store=None,
+            authority_policy=None):
     attestations = {} if attestations is None else attestations
     trust_store = {} if trust_store is None else trust_store
     def result(verdict, rule, reason, refs=()):
@@ -110,6 +112,90 @@ def qualify(claim, records, artifacts,
             "NOT_ESTABLISHED", "ASEF-001",
             "Required evidence unavailable", verified
         )
+
+    if claim["claim_type"] == "AUTHORITY_GRANTED":
+        request = {
+            "subject": claim["subject"],
+            "operation": claim["operation"],
+            "target": claim["scope"]["target"],
+            "context_id": claim["scope"]["context_id"]
+        }
+
+        details = []
+
+        def unique_object(pairs):
+            obj = {}
+            for key, value in pairs:
+                if key in obj:
+                    raise ValueError("Duplicate JSON key")
+                obj[key] = value
+            return obj
+
+        for ref in verified:
+            record = records[ref]
+
+            if record["evidence_type"] != "AUTHORITY_RECORD":
+                continue
+
+            try:
+                payload = json.loads(
+                    artifacts[record["artifact_sha256"]],
+                    object_pairs_hook=unique_object
+                )
+
+                if not isinstance(payload, dict) or set(payload) != {
+                    "grant", "signature"
+                }:
+                    raise ValueError("Invalid authority payload")
+
+            except (ValueError, TypeError, RecursionError):
+                return result(
+                    "INVALID_EVIDENCE", "AUTH-007",
+                    "Malformed authority artifact", [ref]
+                )
+
+            detail = qualify_authority(
+                payload["grant"],
+                payload["signature"],
+                authority_policy,
+                request,
+                claim["evaluation_time"]
+            )
+            details.append((ref, detail))
+
+        invalid = [
+            ref for ref, d in details
+            if d["verdict"] == "INVALID_EVIDENCE"
+        ]
+
+        supported = [
+            ref for ref, d in details
+            if d["verdict"] == "SUPPORTED"
+        ]
+
+        if invalid:
+            output = result(
+                "INVALID_EVIDENCE", "AUTH-007",
+                "Invalid authority evidence", invalid
+            )
+        elif supported:
+            output = result(
+                "SUPPORTED", "AUTH-003/AUTH-005",
+                "Presented grant covers request", supported
+            )
+        else:
+            output = result(
+                "NOT_ESTABLISHED", "AUTH-006",
+                "No qualifying authority grant"
+            )
+
+        output["authority_details"] = [
+            {"evidence_ref": ref, **d}
+            for ref, d in details
+        ]
+        output["revocation"] = "NOT_CHECKED"
+        output["runtime_authorization"] = "NOT_ESTABLISHED"
+        return output
 
     if claim["claim_type"] == "SIGNER_KEY_AUTHENTICITY":
         if not isinstance(attestations, dict) or not isinstance(trust_store, dict):
