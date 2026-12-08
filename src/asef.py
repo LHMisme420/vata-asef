@@ -138,6 +138,35 @@ def qualify(claim, records, artifacts,
 
         verified.append(ref)
 
+    if missing and verified:
+        if claim["claim_type"] in {
+            "ENFORCEMENT_OBSERVED",
+            "OUTCOME_OBSERVED"
+        }:
+            available_claim = dict(
+                claim, evidence_refs=list(verified)
+            )
+
+            partial = qualify(
+                available_claim,
+                records,
+                artifacts,
+                attestations=attestations,
+                trust_store=trust_store,
+                authority_policy=authority_policy,
+                execution_policy=execution_policy,
+                enforcement_policy=enforcement_policy,
+                outcome_policy=outcome_policy,
+                checkpoint_policy=checkpoint_policy
+            )
+
+            if partial["verdict"] in {
+                "CONTRADICTED", "INVALID_EVIDENCE"
+            }:
+                partial["missing_evidence_refs"] = list(missing)
+                partial["evidence_availability"] = "INCOMPLETE"
+                return partial
+
     if missing or not verified:
         return result(
             "NOT_ESTABLISHED", "ASEF-001",
