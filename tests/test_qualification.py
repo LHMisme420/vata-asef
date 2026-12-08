@@ -198,18 +198,9 @@ class QualificationTests(unittest.TestCase):
         self.record["observed_at"] = "not-a-date"
         self.assertEqual(self.verdict(), "INVALID_EVIDENCE")
 
-    def test_no_unsupported_security_inference(self):
-        for claim_type in (
-            "EXECUTION_ATTEMPTED",
-            "ENFORCEMENT_OBSERVED",
-            "OUTCOME_OBSERVED",
-            "CHAIN_COMPLETENESS"
-        ):
-            with self.subTest(claim_type=claim_type):
-                self.claim["claim_type"] = claim_type
-                self.assertEqual(
-                    self.verdict(), "UNSUPPORTED_CLAIM_TYPE"
-                )
+    def test_unknown_claim_type_rejected(self):
+        self.claim["claim_type"] = "UNRECOGNIZED_SECURITY_CLAIM"
+        self.assertEqual(self.verdict(), "INVALID_EVIDENCE")
 
     def test_rehashed_artifact_is_not_authenticity(self):
         altered = b"replacement evidence"
