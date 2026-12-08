@@ -109,3 +109,20 @@ An UNKNOWN_KEY diagnostic does not establish signature
 validity. Trust must be supplied independently.
 
 Validated with 219 distinct regression tests.
+
+## Authenticated Signer Lifecycle (v0.1.4)
+
+ASEF distinguishes missing evidence, unknown signers,
+invalid signatures and unauthorized observer scopes.
+
+The registry-backed control assurance API adds authenticated
+enrollment, proof of possession, key revocation, expiration,
+rotation and checkpoint-bound registry verification.
+
+Use qualify_registered_control_assurance for registry-backed
+qualification. Legacy raw-policy APIs do not enforce lifecycle
+requirements.
+
+See spec/signer-lifecycle-v0.1.md for the trust contract.
+
+249 distinct regression tests.

@@ -183,3 +183,115 @@ def qualify_control_assurance(
 
     except (ValueError, TypeError, KeyError, AttributeError):
         return finish("INVALID_EVIDENCE")
+
+
+def qualify_registered_control_assurance(
+    repository, manifest, signature, trusted_policy_keys,
+    expected_context, receipts, outcomes,
+    registry, registry_signature, registry_authority_keys,
+    expected_registry_digest, evaluation_time,
+    enforcement_event=None, enforcement_signature=None
+):
+    """Registry-backed assurance with no raw observer-policy override."""
+
+    from signer_registry import (
+        qualify_registry, qualify_registered_signature
+    )
+
+    registered = qualify_registry(
+        registry,
+        registry_signature,
+        registry_authority_keys,
+        expected_registry_digest,
+        evaluation_time
+    )
+
+    result = {
+        "claim_type": "REGISTERED_CONTROL_ASSURANCE",
+        "rule_version": "0.1",
+        "verdict": registered["verdict"],
+        "registry_status": registered["registry_status"],
+        "registry": registered,
+        "signer_diagnostics": {},
+        "assurance": None,
+        "historical_signing_time": "NOT_ESTABLISHED",
+        "checkpoint_freshness": "EXTERNALLY_REQUIRED"
+    }
+
+    if registered["verdict"] != "SUPPORTED":
+        return result
+
+    def inspect_receipt(label, receipt):
+        if not isinstance(receipt, dict) or set(receipt) != {
+            "event", "attestation"
+        }:
+            checked = {
+                "verdict": "INVALID_EVIDENCE",
+                "status": "MALFORMED_RECEIPT"
+            }
+        else:
+            checked = qualify_registered_signature(
+                receipt["event"],
+                receipt["attestation"],
+                registered
+            )
+
+        result["signer_diagnostics"][label] = checked
+        return checked["verdict"]
+
+    if not isinstance(receipts, dict) or not isinstance(outcomes, dict):
+        result["verdict"] = "INVALID_EVIDENCE"
+        return result
+
+    states = []
+
+    for label, collection in (
+        ("execution", receipts),
+        ("result", outcomes)
+    ):
+        for name, receipt in collection.items():
+            states.append(
+                inspect_receipt(f"{label}:{name}", receipt)
+            )
+
+    if enforcement_event is not None or enforcement_signature is not None:
+        states.append(inspect_receipt(
+            "enforcement",
+            {
+                "event": enforcement_event,
+                "attestation": enforcement_signature
+            }
+        ))
+
+    assurance = qualify_control_assurance(
+        repository=repository,
+        manifest=manifest,
+        signature=signature,
+        trusted_policy_keys=trusted_policy_keys,
+        expected_context=expected_context,
+        receipts=receipts,
+        observer_policy=registered["observer_policy"],
+        outcomes=outcomes,
+        enforcement_event=enforcement_event,
+        enforcement_signature=enforcement_signature
+    )
+
+    result["assurance"] = assurance
+    states.append(assurance["verdict"])
+
+    for verdict in (
+        "INVALID_EVIDENCE",
+        "CONTRADICTED",
+        "NOT_ESTABLISHED"
+    ):
+        if verdict in states:
+            result["verdict"] = verdict
+            return result
+
+    result["verdict"] = (
+        "SUPPORTED"
+        if states and all(s == "SUPPORTED" for s in states)
+        else "NOT_ESTABLISHED"
+    )
+
+    return result
