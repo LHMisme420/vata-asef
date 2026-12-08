@@ -25,7 +25,7 @@ def valid_digest(value):
     )
 
 def qualify_chain(rows, checkpoint, attestation,
-                  trust_store, chain_id):
+                  trust_store, chain_id, expected_scope):
 
     def result(verdict, rule, reason):
         return {
@@ -99,7 +99,7 @@ def qualify_chain(rows, checkpoint, attestation,
 
         if not isinstance(checkpoint, dict) or set(checkpoint) != {
             "domain", "schema_version",
-            "chain_id", "sequence", "head_sha256"
+            "chain_id", "sequence", "head_sha256", "scope"
         }:
             raise ValueError("Invalid checkpoint")
 
@@ -121,6 +121,22 @@ def qualify_chain(rows, checkpoint, attestation,
         if not valid_digest(checkpoint["head_sha256"]):
             raise ValueError("Invalid checkpoint digest")
 
+        scope_fields = {
+            "subject", "operation", "target", "context_id"
+        }
+
+        for scope in (checkpoint["scope"], expected_scope):
+            if (
+                not isinstance(scope, dict)
+                or set(scope) != scope_fields
+                or any(
+                    not isinstance(value, str)
+                    or not value.strip()
+                    for value in scope.values()
+                )
+            ):
+                raise ValueError("Invalid checkpoint scope")
+
         status = verify_provenance(
             checkpoint, attestation, trust_store
         )
@@ -135,6 +151,12 @@ def qualify_chain(rows, checkpoint, attestation,
             return result(
                 "INVALID_EVIDENCE", "CHAIN-004",
                 "Checkpoint signature verification failed"
+            )
+
+        if checkpoint["scope"] != expected_scope:
+            return result(
+                "NOT_ESTABLISHED", "CHAIN-010",
+                "Signed checkpoint scope does not match claim"
             )
 
         checkpoint_sequence = checkpoint["sequence"]

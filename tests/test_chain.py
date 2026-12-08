@@ -28,12 +28,20 @@ class ChainTests(unittest.TestCase):
             self.rows.append(row)
             head = row_digest(row)
 
+        self.scope = {
+            "subject": "agent-001",
+            "operation": "audit",
+            "target": "ledger-001",
+            "context_id": "context-001"
+        }
+
         self.checkpoint = {
             "domain": DOMAIN,
             "schema_version": "0.1",
             "chain_id": "chain-001",
             "sequence": 3,
-            "head_sha256": head
+            "head_sha256": head,
+            "scope": self.scope
         }
 
         self.attestation = self.sign(self.checkpoint)
@@ -53,7 +61,8 @@ class ChainTests(unittest.TestCase):
             "checkpoint": self.checkpoint,
             "attestation": self.attestation,
             "trust_store": self.trust,
-            "chain_id": "chain-001"
+            "chain_id": "chain-001",
+            "expected_scope": self.scope
         }
 
         args.update(changes)

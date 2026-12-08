@@ -12,13 +12,38 @@ from jsonschema import Draft202012Validator, FormatChecker
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = "0.1"
 
+import re
+from datetime import datetime
+
+ASEF_FORMAT_CHECKER = FormatChecker()
+
+@ASEF_FORMAT_CHECKER.checks("date-time")
+def validate_timestamp(value):
+    if not isinstance(value, str):
+        return False
+
+    if not re.fullmatch(
+        r"[0-9]{4}-[0-9]{2}-[0-9]{2}T"
+        r"[0-9]{2}:[0-9]{2}:[0-9]{2}"
+        r"(?:[.][0-9]+)?Z",
+        value
+    ):
+        return False
+
+    try:
+        datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return True
+    except (ValueError, OverflowError):
+        return False
+
+
 def load_schema(name):
     schema = json.loads(
         (ROOT / "schemas" / name).read_text()
     )
     Draft202012Validator.check_schema(schema)
     return Draft202012Validator(
-        schema, format_checker=FormatChecker()
+        schema, format_checker=ASEF_FORMAT_CHECKER
     )
 
 CLAIM = load_schema("claim-v0.1.schema.json")
@@ -237,7 +262,13 @@ def qualify(claim, records, artifacts,
                 checkpoint,
                 attestation,
                 {kid: trust[kid]},
-                claim["chain_id"]
+                claim["chain_id"],
+                {
+                    "subject": claim["subject"],
+                    "operation": claim["operation"],
+                    "target": claim["scope"]["target"],
+                    "context_id": claim["scope"]["context_id"]
+                }
             )
 
             return finish(
