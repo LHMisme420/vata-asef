@@ -1,3 +1,4 @@
+from scope_policy import validate_policy_entry, scope_permitted
 import hashlib
 import re
 import json
@@ -110,17 +111,7 @@ def qualify_authority(grant, signature, policy, request, at):
                 "Approver not established by external policy"
             )
 
-        if not isinstance(entry, dict) or set(entry) != {
-            "public_key", "operations", "targets", "subjects", "contexts"
-        }:
-            raise ValueError("Invalid policy entry")
-
-        for field in ("operations", "targets", "subjects", "contexts"):
-            if not isinstance(entry[field], list) or not all(
-                isinstance(v, str) and v.strip()
-                for v in entry[field]
-            ):
-                raise ValueError("Invalid policy permissions")
+        validate_policy_entry(entry)
 
         pub = bytes.fromhex(entry["public_key"])
 
@@ -131,15 +122,10 @@ def qualify_authority(grant, signature, policy, request, at):
             bytes.fromhex(signature), grant_bytes(grant)
         )
 
-        if (
-            grant["operation"] not in entry["operations"]
-            or grant["target"] not in entry["targets"]
-            or grant["subject"] not in entry["subjects"]
-            or grant["context_id"] not in entry["contexts"]
-        ):
+        if not scope_permitted(entry, grant):
             return result(
                 "NOT_ESTABLISHED", "AUTH-002",
-                "Approver policy does not cover grant"
+                "Policy does not cover exact scope"
             )
 
         if any(grant[k] != v for k, v in request.items()):

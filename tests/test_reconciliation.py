@@ -133,7 +133,12 @@ class ReconciliationTests(unittest.TestCase):
         policy = {
             self.e.kid: dict(
                 self.e.policy[self.e.kid],
-                operations=["delete"]
+                permissions=[{
+                    "subject": "agent-001",
+                    "operation": "delete",
+                    "target": "resource-001",
+                    "context_id": "context-001"
+                }]
             )
         }
 

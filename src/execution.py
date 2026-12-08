@@ -1,3 +1,4 @@
+from scope_policy import validate_policy_entry, scope_permitted
 import hashlib
 import json
 
@@ -100,20 +101,7 @@ def _qualify_observation(event, attestation, policy, request,
                 "Observer not established by external policy"
             )
 
-        if not isinstance(entry, dict) or set(entry) != {
-            "public_key", "subjects", "operations",
-            "targets", "contexts"
-        }:
-            raise ValueError("Invalid observer policy entry")
-
-        for field in (
-            "subjects", "operations", "targets", "contexts"
-        ):
-            if not isinstance(entry[field], list) or not all(
-                isinstance(v, str) and v.strip()
-                for v in entry[field]
-            ):
-                raise ValueError("Invalid observer permissions")
+        validate_policy_entry(entry)
 
         public_key = bytes.fromhex(entry["public_key"])
 
@@ -127,17 +115,11 @@ def _qualify_observation(event, attestation, policy, request,
                 "Execution signature verification failed"
             )
 
-        for field, permission in (
-            ("subject", "subjects"),
-            ("operation", "operations"),
-            ("target", "targets"),
-            ("context_id", "contexts")
-        ):
-            if event[field] not in entry[permission]:
-                return result(
-                    "NOT_ESTABLISHED", "EXEC-002",
-                    "Observer outside permitted scope"
-                )
+        if not scope_permitted(entry, event):
+            return result(
+                "NOT_ESTABLISHED", "EXEC-002",
+                "Policy does not cover exact scope"
+            )
 
         if any(event[k] != v for k, v in request.items()):
             return result(

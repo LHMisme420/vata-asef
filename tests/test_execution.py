@@ -42,10 +42,12 @@ class ExecutionTests(unittest.TestCase):
         self.policy = {
             self.kid: {
                 "public_key": pub.hex(),
-                "subjects": ["agent-001"],
-                "operations": ["read"],
-                "targets": ["resource-001"],
-                "contexts": ["context-001"]
+                "permissions": [{
+                    "subject": "agent-001",
+                    "operation": "read",
+                    "target": "resource-001",
+                    "context_id": "context-001"
+                }]
             }
         }
 
@@ -111,7 +113,7 @@ class ExecutionTests(unittest.TestCase):
                     policy={
                         self.kid: dict(
                             self.policy[self.kid],
-                            **{field: []}
+                            permissions=[]
                         )
                     }
                 )

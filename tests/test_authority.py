@@ -33,10 +33,12 @@ class AuthorityTests(unittest.TestCase):
         self.policy = {
             self.kid: {
                 "public_key": pub.hex(),
-                "operations": ["read"],
-                "targets": ["resource-001"],
-                "subjects": ["agent-001"],
-                "contexts": ["context-001"]
+                "permissions": [{
+                    "subject": "agent-001",
+                    "operation": "read",
+                    "target": "resource-001",
+                    "context_id": "context-001"
+                }]
             }
         }
 
@@ -90,7 +92,7 @@ class AuthorityTests(unittest.TestCase):
             with self.subTest(field=field):
                 policy = {
                     self.kid: dict(
-                        self.policy[self.kid], **{field: []}
+                        self.policy[self.kid], permissions=[]
                     )
                 }
                 self.check("NOT_ESTABLISHED", policy=policy)
@@ -139,7 +141,7 @@ class AuthorityTests(unittest.TestCase):
 
     def test_missing_policy_restriction(self):
         entry = dict(self.policy[self.kid])
-        entry.pop("subjects")
+        entry.pop("permissions")
         self.check(
             "INVALID_EVIDENCE",
             policy={self.kid: entry}
