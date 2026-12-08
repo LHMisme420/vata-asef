@@ -126,3 +126,11 @@ requirements.
 See spec/signer-lifecycle-v0.1.md for the trust contract.
 
 249 distinct regression tests.
+
+## v0.1.5 — Integrated Signer Lifecycle
+
+Registry-backed control assurance integrates authenticated
+enrollment, revocation, expiration, rotation and explicit
+signer diagnostics.
+
+249 distinct regression tests passed.
