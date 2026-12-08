@@ -67,3 +67,15 @@ evidence of real-world security enforcement.
 ## License
 
 MIT. External dependencies retain their respective licenses.
+
+## Control execution assurance (v0.1.2)
+
+ASEF now includes control coverage and signed result
+qualification in src/control_coverage.py.
+
+Missing required checks cannot silently qualify as passing.
+Explicitly reported failures and skips are distinguished
+from missing evidence.
+
+See spec/control-coverage-v0.1.md for the evidence contract
+and limitations.
