@@ -21,6 +21,8 @@ def _qualify_observation(event, attestation, policy, request,
             "verdict": verdict,
             "rule": rule,
             "reason": reason,
+            "provenance_status": provenance_status,
+            "signer_key_id": signer_key_id,
             "event_sha256": event_hash,
             "policy_sha256": policy_hash,
             "authority": "NOT_ESTABLISHED",
@@ -28,6 +30,8 @@ def _qualify_observation(event, attestation, policy, request,
             "outcome": "NOT_ESTABLISHED"
         }
 
+    provenance_status = "NOT_CHECKED"
+    signer_key_id = None
     event_hash = None
     policy_hash = None
 
@@ -93,6 +97,16 @@ def _qualify_observation(event, attestation, policy, request,
         if any(c not in "0123456789abcdef" for c in kid):
             raise ValueError("Invalid key identifier")
 
+        signer_key_id = kid
+        provenance_status = verify_provenance(
+            event, attestation, {}
+        )
+        if provenance_status != "UNKNOWN_KEY":
+            return result(
+                "INVALID_EVIDENCE", "EXEC-003",
+                "Malformed execution attestation"
+            )
+
         entry = policy.get(kid)
 
         if entry is None:
@@ -109,6 +123,7 @@ def _qualify_observation(event, attestation, policy, request,
             event, attestation, {kid: public_key}
         )
 
+        provenance_status = status
         if status != "VERIFIED_KEY_SIGNATURE":
             return result(
                 "INVALID_EVIDENCE", "EXEC-003",
@@ -116,6 +131,7 @@ def _qualify_observation(event, attestation, policy, request,
             )
 
         if not scope_permitted(entry, event):
+            provenance_status = "UNAUTHORIZED_SIGNER_SCOPE"
             return result(
                 "NOT_ESTABLISHED", "EXEC-002",
                 "Policy does not cover exact scope"

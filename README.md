@@ -91,3 +91,21 @@ real disposable Git repositories.
 
 See [Control Assurance](spec/control-assurance-v0.1.md)
 for qualification rules and limitations.
+
+## Signer Provenance Diagnostics (v0.1.4)
+
+ASEF distinguishes missing receipts from receipts carrying
+unknown signing keys, invalid signatures and unauthorized
+signer scopes.
+
+Unknown keys cannot establish trusted provenance and are
+not automatically enrolled or classified as fraudulent.
+
+Signer identifiers are retained where available for
+investigation. Unknown signers are counted separately
+from missing execution receipts.
+
+An UNKNOWN_KEY diagnostic does not establish signature
+validity. Trust must be supplied independently.
+
+Validated with 219 distinct regression tests.

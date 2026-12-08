@@ -37,6 +37,8 @@ def qualify_control_coverage(required, receipts, policy):
             return finish("INVALID_EVIDENCE")
 
         receipt = receipts.get(control_id)
+        diagnostic = "MISSING_RECEIPT"
+        signer_key_id = None
 
         if receipt is None:
             state = "NOT_ESTABLISHED"
@@ -48,6 +50,7 @@ def qualify_control_coverage(required, receipts, policy):
         ):
             state = "INVALID_EVIDENCE"
             detail = "Malformed control receipt"
+            diagnostic = "INVALID_EVIDENCE"
 
         else:
             checked = qualify_execution(
@@ -59,17 +62,27 @@ def qualify_control_coverage(required, receipts, policy):
 
             state = checked["verdict"]
             detail = checked["reason"]
+            diagnostic = checked["provenance_status"]
+            signer_key_id = checked["signer_key_id"]
 
         result["controls"][control_id] = {
             "verdict": state,
-            "reason": detail
+            "reason": detail,
+            "provenance_status": diagnostic,
+            "signer_key_id": signer_key_id
         }
 
         states.append(state)
 
     result["required_count"] = len(required)
     result["supported_count"] = states.count("SUPPORTED")
-    result["missing_count"] = states.count("NOT_ESTABLISHED")
+    diagnostics = [
+        item["provenance_status"]
+        for item in result["controls"].values()
+    ]
+    result["missing_count"] = diagnostics.count("MISSING_RECEIPT")
+    result["unknown_key_count"] = diagnostics.count("UNKNOWN_KEY")
+    result["not_established_count"] = states.count("NOT_ESTABLISHED")
 
     for verdict in (
         "INVALID_EVIDENCE",
@@ -97,6 +110,7 @@ def qualify_control_results(required, receipts, policy, outcomes):
         "claim_type": "CONTROL_RESULT_COVERAGE",
         "rule_version": "0.1",
         "execution_coverage": coverage,
+        "result_diagnostics": {},
         "controls": {},
         "verdict": coverage["verdict"],
         "control_installation": "NOT_ESTABLISHED",
@@ -115,6 +129,8 @@ def qualify_control_results(required, receipts, policy, outcomes):
     for name, request in required.items():
         state = "NOT_ESTABLISHED"
         outcome = outcomes.get(name)
+        diagnostic = "MISSING_RESULT"
+        signer_key_id = None
 
         if outcome is not None:
             try:
@@ -145,7 +161,14 @@ def qualify_control_results(required, receipts, policy, outcomes):
                 ):
                     raise ValueError("Invalid status")
 
+                diagnostic = verify_provenance(
+                    event, attestation, {}
+                )
+                if diagnostic != "UNKNOWN_KEY":
+                    raise ValueError("Malformed result attestation")
+
                 kid = attestation["key_id"]
+                signer_key_id = kid
                 entry = policy.get(kid)
 
                 if entry is not None:
@@ -156,6 +179,7 @@ def qualify_control_results(required, receipts, policy, outcomes):
                         {kid: bytes.fromhex(entry["public_key"])}
                     )
 
+                    diagnostic = verified
                     if verified != "VERIFIED_KEY_SIGNATURE":
                         state = "INVALID_EVIDENCE"
 
@@ -163,6 +187,7 @@ def qualify_control_results(required, receipts, policy, outcomes):
                         state = "NOT_ESTABLISHED"
 
                     elif not scope_permitted(entry, request):
+                        diagnostic = "UNAUTHORIZED_SIGNER_SCOPE"
                         state = "NOT_ESTABLISHED"
 
                     elif event["status"] in ("FAILED", "SKIPPED"):
@@ -172,8 +197,14 @@ def qualify_control_results(required, receipts, policy, outcomes):
                         state = "SUPPORTED"
 
             except (ValueError, TypeError, KeyError, AttributeError):
+                diagnostic = "INVALID_EVIDENCE"
                 state = "INVALID_EVIDENCE"
 
+        result["result_diagnostics"][name] = {
+            "provenance_status": diagnostic,
+            "signer_key_id": signer_key_id,
+            "verdict": state
+        }
         result["controls"][name] = state
         states.append(state)
 

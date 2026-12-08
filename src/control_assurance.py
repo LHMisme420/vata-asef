@@ -17,6 +17,8 @@ def qualify_control_assurance(
         "rule_version": "0.1",
         "verdict": "NOT_ESTABLISHED",
         "policy": "NOT_ESTABLISHED",
+        "policy_provenance_status": "NOT_CHECKED",
+        "enforcement_provenance_status": "MISSING_ENFORCEMENT",
         "installation": "NOT_ESTABLISHED",
         "execution_results": "NOT_ESTABLISHED",
         "enforcement": "NOT_ESTABLISHED",
@@ -47,6 +49,7 @@ def qualify_control_assurance(
             manifest, signature, trusted_policy_keys
         )
 
+        result["policy_provenance_status"] = verified
         if verified in ("UNKNOWN_KEY", "NOT_ESTABLISHED"):
             return finish("NOT_ESTABLISHED")
 
@@ -101,6 +104,14 @@ def qualify_control_assurance(
                 validate_policy_entry, scope_permitted
             )
 
+            diagnostic = verify_provenance(
+                enforcement_event, enforcement_signature, {}
+            )
+            result["enforcement_provenance_status"] = diagnostic
+
+            if diagnostic != "UNKNOWN_KEY":
+                return finish("INVALID_EVIDENCE")
+
             kid = enforcement_signature["key_id"]
             entry = observer_policy.get(kid)
 
@@ -113,6 +124,7 @@ def qualify_control_assurance(
                     {kid: bytes.fromhex(entry["public_key"])}
                 )
 
+                result["enforcement_provenance_status"] = checked
                 if checked != "VERIFIED_KEY_SIGNATURE":
                     result["enforcement"] = "INVALID_EVIDENCE"
                 else:
