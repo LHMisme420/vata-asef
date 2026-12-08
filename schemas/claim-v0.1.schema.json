@@ -64,6 +64,33 @@
         "type": "string",
         "pattern": "^[a-f0-9]{64}$"
       }
+    },
+    "expected_key_id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "claim_type": {
+            "const": "SIGNER_KEY_AUTHENTICITY"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "expected_key_id"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "expected_key_id"
+          ]
+        }
+      }
+    }
+  ]
 }

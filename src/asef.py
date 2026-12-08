@@ -1,3 +1,4 @@
+from provenance import verify_provenance
 import hashlib
 import json
 from pathlib import Path
@@ -29,7 +30,10 @@ def evidence_id(record):
     ).encode("ascii")
     return digest(data)
 
-def qualify(claim, records, artifacts):
+def qualify(claim, records, artifacts,
+            attestations=None, trust_store=None):
+    attestations = {} if attestations is None else attestations
+    trust_store = {} if trust_store is None else trust_store
     def result(verdict, rule, reason, refs=()):
         return {
             "rule_version": VERSION,
@@ -105,6 +109,50 @@ def qualify(claim, records, artifacts):
         return result(
             "NOT_ESTABLISHED", "ASEF-001",
             "Required evidence unavailable", verified
+        )
+
+    if claim["claim_type"] == "SIGNER_KEY_AUTHENTICITY":
+        if not isinstance(attestations, dict) or not isinstance(trust_store, dict):
+            return result(
+                "INVALID_EVIDENCE", "ASEF-005",
+                "Invalid attestation or trust store"
+            )
+
+        statuses = {
+            ref: verify_provenance(
+                records[ref], attestations.get(ref), trust_store
+            )
+            for ref in verified
+        }
+
+        if any(v in ("INVALID_SIGNATURE", "INVALID_EVIDENCE")
+               for v in statuses.values()):
+            return result(
+                "INVALID_EVIDENCE", "ASEF-005",
+                "Signature verification failed", verified
+            )
+
+        if any(v != "VERIFIED_KEY_SIGNATURE"
+               for v in statuses.values()):
+            return result(
+                "NOT_ESTABLISHED", "ASEF-005",
+                "Trusted key signature not established", verified
+            )
+
+        if any(
+            attestations[ref]["key_id"] != claim["expected_key_id"]
+            for ref in verified
+        ):
+            return result(
+                "CONTRADICTED", "ASEF-010",
+                "Verified signer differs from expected signer",
+                verified
+            )
+
+        return result(
+            "SUPPORTED", "ASEF-005",
+            "Evidence signatures verified against expected trusted key",
+            verified
         )
 
     if claim["claim_type"] == "CONTENT_INTEGRITY":

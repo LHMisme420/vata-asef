@@ -61,6 +61,99 @@ class QualificationTests(unittest.TestCase):
             "INVALID_EVIDENCE"
         )
 
+    def test_provenance_qualification(self):
+        from provenance import signed_bytes, key_id
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+        private = Ed25519PrivateKey.generate()
+        public = private.public_key().public_bytes_raw()
+        kid = key_id(public)
+        att = {
+            "algorithm": "Ed25519",
+            "key_id": kid,
+            "signature": private.sign(signed_bytes(self.record)).hex()
+        }
+
+        self.claim["claim_type"] = "SIGNER_KEY_AUTHENTICITY"
+        self.claim["expected_key_id"] = kid
+
+        cases = [
+            ("valid", {self.ref: att}, {kid: public}, "SUPPORTED"),
+            ("missing", {}, {kid: public}, "NOT_ESTABLISHED"),
+            ("unknown", {self.ref: att}, {}, "NOT_ESTABLISHED"),
+            ("wrong_key", {self.ref: att}, {kid: bytes(32)}, "INVALID_EVIDENCE"),
+            ("malformed", {self.ref: dict(att, signature="00")}, {kid: public}, "INVALID_EVIDENCE"),
+            ("invalid", {self.ref: dict(att, signature="00"*64)}, {kid: public}, "INVALID_EVIDENCE"),
+        ]
+
+        for name, attestations, trust, expected in cases:
+            with self.subTest(name=name):
+                actual = qualify(
+                    self.claim, self.records, self.artifacts,
+                    attestations, trust
+                )
+                self.assertEqual(actual["verdict"], expected)
+
+        altered = dict(self.record, producer="replacement")
+        ref = evidence_id(altered)
+        self.claim["evidence_refs"] = [ref]
+
+        actual = qualify(
+            self.claim, {ref: altered}, self.artifacts,
+            {ref: att}, {kid: public}
+        )
+        self.assertEqual(actual["verdict"], "INVALID_EVIDENCE")
+
+        self.claim.pop("expected_key_id")
+        self.claim["claim_type"] = "AUTHORITY_GRANTED"
+        self.claim["evidence_refs"] = [self.ref]
+        actual = qualify(
+            self.claim, self.records, self.artifacts,
+            {self.ref: att}, {kid: public}
+        )
+        self.assertEqual(actual["verdict"], "UNSUPPORTED_CLAIM_TYPE")
+
+    def test_expected_signer_binding(self):
+        from provenance import signed_bytes, key_id
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+        expected = Ed25519PrivateKey.generate()
+        actual = Ed25519PrivateKey.generate()
+        expected_pub = expected.public_key().public_bytes_raw()
+        actual_pub = actual.public_key().public_bytes_raw()
+        expected_id = key_id(expected_pub)
+        actual_id = key_id(actual_pub)
+
+        self.claim["claim_type"] = "SIGNER_KEY_AUTHENTICITY"
+        self.claim["expected_key_id"] = expected_id
+
+        att = {
+            "algorithm": "Ed25519",
+            "key_id": actual_id,
+            "signature": actual.sign(signed_bytes(self.record)).hex()
+        }
+
+        trust = {
+            expected_id: expected_pub,
+            actual_id: actual_pub
+        }
+
+        result = qualify(
+            self.claim, self.records, self.artifacts,
+            {self.ref: att}, trust
+        )
+        self.assertEqual(result["verdict"], "CONTRADICTED")
+
+        self.claim["expected_key_id"] = actual_id
+        result = qualify(
+            self.claim, self.records, self.artifacts,
+            {self.ref: att}, trust
+        )
+        self.assertEqual(result["verdict"], "SUPPORTED")
+
+        self.claim.pop("expected_key_id")
+        self.assertEqual(self.verdict(), "INVALID_EVIDENCE")
+
     def test_valid_integrity(self):
         self.assertEqual(self.verdict(), "SUPPORTED")
 
@@ -106,7 +199,6 @@ class QualificationTests(unittest.TestCase):
 
     def test_no_unsupported_security_inference(self):
         for claim_type in (
-            "SIGNER_KEY_AUTHENTICITY",
             "AUTHORITY_GRANTED",
             "EXECUTION_ATTEMPTED",
             "ENFORCEMENT_OBSERVED",
@@ -130,8 +222,9 @@ class QualificationTests(unittest.TestCase):
         self.assertEqual(self.verdict(), "SUPPORTED")
 
         self.claim["claim_type"] = "SIGNER_KEY_AUTHENTICITY"
+        self.claim["expected_key_id"] = "a" * 64
         self.assertEqual(
-            self.verdict(), "UNSUPPORTED_CLAIM_TYPE"
+            self.verdict(), "NOT_ESTABLISHED"
         )
 
 if __name__ == "__main__":
